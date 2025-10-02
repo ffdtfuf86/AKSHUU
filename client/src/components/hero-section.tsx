@@ -2,7 +2,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { useState } from "react";
-import heroImage from "@assets/generated_images/Students_studying_together_motivation_775bf7f8.png";
 
 export function HeroSection() {
   const [topic, setTopic] = useState("");
@@ -12,12 +11,8 @@ export function HeroSection() {
   };
 
   return (
-    <section className="relative min-h-[600px] flex items-center overflow-hidden">
-      <div
-        className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: `url(${heroImage})` }}
-      />
-      <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/70 to-black/60" />
+    <section className="relative min-h-[600px] flex items-center overflow-hidden bg-gradient-to-br from-primary via-primary/90 to-primary/70">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent" />
       
       <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
         <div className="max-w-3xl">
