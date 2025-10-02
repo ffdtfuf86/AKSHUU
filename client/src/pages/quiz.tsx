@@ -1,68 +1,111 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { QuizCard } from "@/components/quiz-card";
 import { ScoreDisplay } from "@/components/score-display";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { useLocation } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+
+interface QuizQuestion {
+  id: string;
+  topic: string;
+  subject: string;
+  question: string;
+  options: string[];
+  difficulty: string;
+}
+
+interface QuizData {
+  questions: QuizQuestion[];
+  topic: string;
+}
 
 export default function Quiz() {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<string[]>([]);
   const [showResults, setShowResults] = useState(false);
+  const [quizData, setQuizData] = useState<QuizData | null>(null);
+  const [result, setResult] = useState<any>(null);
 
-  const questions = [
-    {
-      id: 1,
-      question: "What is the first law of thermodynamics?",
-      options: [
-        "Energy can be created but not destroyed",
-        "Energy can neither be created nor destroyed",
-        "Energy can be destroyed but not created",
-        "Energy is always constant",
-      ],
-      topic: "Thermodynamics",
+  useEffect(() => {
+    const stored = localStorage.getItem("currentQuiz");
+    if (stored) {
+      try {
+        const data = JSON.parse(stored);
+        setQuizData(data);
+      } catch (e) {
+        toast({
+          title: "Error",
+          description: "Failed to load quiz data",
+          variant: "destructive",
+        });
+        setLocation("/dashboard");
+      }
+    } else {
+      setLocation("/dashboard");
+    }
+  }, [setLocation, toast]);
+
+  const submitMutation = useMutation({
+    mutationFn: async (submissionData: { topic: string; questionIds: string[]; answers: string[] }) => {
+      const res = await apiRequest("POST", "/api/quiz/submit", submissionData);
+      return res.json();
     },
-    {
-      id: 2,
-      question: "In an isothermal process, which quantity remains constant?",
-      options: ["Pressure", "Volume", "Temperature", "Heat"],
-      topic: "Thermodynamics",
+    onSuccess: (data) => {
+      setResult(data);
+      setShowResults(true);
+      queryClient.invalidateQueries({ queryKey: ["/api/practice/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/practice/history"] });
+      localStorage.removeItem("currentQuiz");
     },
-    {
-      id: 3,
-      question: "What is entropy?",
-      options: [
-        "Measure of disorder in a system",
-        "Total energy of a system",
-        "Temperature of a system",
-        "Pressure of a system",
-      ],
-      topic: "Thermodynamics",
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to submit quiz. Please try again.",
+        variant: "destructive",
+      });
     },
-  ];
+  });
 
   const handleNext = (answer: string) => {
     const newAnswers = [...answers, answer];
     setAnswers(newAnswers);
 
-    if (currentQuestion < questions.length - 1) {
+    if (quizData && currentQuestion < quizData.questions.length - 1) {
       setCurrentQuestion(currentQuestion + 1);
-    } else {
-      setShowResults(true);
+    } else if (quizData) {
+      submitMutation.mutate({
+        topic: quizData.topic,
+        questionIds: quizData.questions.map(q => q.id),
+        answers: newAnswers,
+      });
     }
   };
 
   const handleBackToDashboard = () => {
+    if (!showResults && quizData) {
+      const confirmLeave = window.confirm("Are you sure you want to leave? Your progress will be lost.");
+      if (!confirmLeave) return;
+      localStorage.removeItem("currentQuiz");
+    }
     setLocation("/dashboard");
   };
 
-  if (showResults) {
-    const correct = 2;
-    const incorrect = 1;
-    const skipped = 0;
-    const score = correct;
+  if (!quizData) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <p className="text-muted-foreground">Loading quiz...</p>
+        </div>
+      </div>
+    );
+  }
 
+  if (showResults && result) {
     return (
       <div className="space-y-6">
         <Button
@@ -74,20 +117,31 @@ export default function Quiz() {
           Back to Dashboard
         </Button>
         <ScoreDisplay
-          score={score}
-          totalQuestions={questions.length}
-          correct={correct}
-          incorrect={incorrect}
-          skipped={skipped}
-          estimatedRankRange="800-1200"
+          score={result.score}
+          totalQuestions={result.totalQuestions}
+          correct={result.correct}
+          incorrect={result.incorrect}
+          skipped={result.skipped}
+          estimatedRankRange={result.estimatedRankRange}
         />
+      </div>
+    );
+  }
+
+  if (submitMutation.isPending) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <p className="text-lg font-semibold mb-2">Calculating your score...</p>
+          <p className="text-muted-foreground">Please wait</p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <Button
           variant="ghost"
           onClick={handleBackToDashboard}
@@ -97,14 +151,14 @@ export default function Quiz() {
           Back to Dashboard
         </Button>
         <div className="text-sm text-muted-foreground">
-          Progress: {currentQuestion + 1}/{questions.length}
+          Progress: {currentQuestion + 1}/{quizData.questions.length}
         </div>
       </div>
 
       <QuizCard
-        question={questions[currentQuestion]}
+        question={quizData.questions[currentQuestion]}
         currentNumber={currentQuestion + 1}
-        totalQuestions={questions.length}
+        totalQuestions={quizData.questions.length}
         onNext={handleNext}
       />
     </div>

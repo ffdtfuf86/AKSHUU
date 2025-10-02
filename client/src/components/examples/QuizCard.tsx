@@ -2,7 +2,7 @@ import { QuizCard } from "../quiz-card";
 
 export default function QuizCardExample() {
   const sampleQuestion = {
-    id: 1,
+    id: "1",
     question: "What is the first law of thermodynamics?",
     options: [
       "Energy can be created but not destroyed",

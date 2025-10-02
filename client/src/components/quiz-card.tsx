@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { ChevronRight } from "lucide-react";
 
 interface Question {
-  id: number;
+  id: string;
   question: string;
   options: string[];
   topic: string;
